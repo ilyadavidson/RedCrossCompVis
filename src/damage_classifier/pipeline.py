@@ -39,9 +39,7 @@ from damage_classifier.services.scoring import (
 from damage_classifier.services.training import train_model
 from damage_classifier.settings import get_settings
 
-# ---------------------------------------------------------------------------------------------
 # 1. Build a model (offline)
-# ---------------------------------------------------------------------------------------------
 
 
 def evaluate_model(data_dir: Path, embedding_model: str) -> pd.DataFrame:
@@ -76,9 +74,7 @@ def build_model(data_dir: Path, embedding_model: str) -> Path:
     return save_model(model, get_settings().models_dir)
 
 
-# ---------------------------------------------------------------------------------------------
 # 2. Score one submission (live, for every new Kobo submission)
-# ---------------------------------------------------------------------------------------------
 
 
 def score_submission(
@@ -120,9 +116,7 @@ def score_submission(
     return prediction
 
 
-# ---------------------------------------------------------------------------------------------
 # 3. Learn from reviews (nightly; Kobo's webhook does not fire on reviews)
-# ---------------------------------------------------------------------------------------------
 
 
 def learn_from_reviews(data_dir: Path) -> Path | None:
@@ -165,9 +159,7 @@ def learn_from_reviews(data_dir: Path) -> Path | None:
     return None
 
 
-# ---------------------------------------------------------------------------------------------
 # Helpers and command line
-# ---------------------------------------------------------------------------------------------
 
 
 def thresholds_from_settings() -> Thresholds:
