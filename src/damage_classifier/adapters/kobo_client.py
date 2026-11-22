@@ -12,6 +12,18 @@ class KoboClient:
             follow_redirects=True,
         )
 
+    def get_submissions(self) -> list[dict]:
+        """All submissions of the project. Kobo returns them in pages; follow "next" to the end."""
+        submissions = []
+        url = f"{self.data_url}/?format=json"
+        while url:
+            response = self.http.get(url)
+            response.raise_for_status()
+            page = response.json()
+            submissions += page["results"]
+            url = page["next"]
+        return submissions
+
     def download(self, url: str) -> bytes:
         response = self.http.get(url)
         response.raise_for_status()

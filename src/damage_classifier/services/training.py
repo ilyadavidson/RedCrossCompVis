@@ -1,6 +1,17 @@
+import zlib
+
 import numpy as np
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
+
+
+def is_fixed_test(image_path: str) -> bool:
+    """Whether a photo belongs to the fixed test set (1 in 5 photos), never used for training.
+
+    Based on a checksum of the file name, so a photo always lands on the same side, also when
+    new photos are added. Every model version is compared on this same set.
+    """
+    return zlib.crc32(image_path.encode()) % 5 == 0
 
 
 def train_classifier(embeddings: np.ndarray, is_damaged: np.ndarray) -> CalibratedClassifierCV:
