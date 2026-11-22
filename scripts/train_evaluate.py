@@ -13,26 +13,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from compute_embeddings import embeddings_path
-from sklearn.calibration import CalibratedClassifierCV
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, roc_auc_score
 from sklearn.model_selection import StratifiedKFold
 
 from damage_classifier.domain.decision import decide
 from damage_classifier.domain.models import DamageLabel, Thresholds
+from damage_classifier.services.training import train_classifier
 
 THRESHOLDS = Thresholds(damaged=0.8, not_damaged=0.2)
-
-
-def train(embeddings: np.ndarray, is_damaged: np.ndarray) -> CalibratedClassifierCV:
-    # class_weight="balanced": damaged photos far outnumber undamaged ones in our data.
-    logistic_regression = LogisticRegression(max_iter=2000, class_weight="balanced")
-
-    # Calibration makes a score of 0.8 mean "about 80% chance of damage".
-    # Sigmoid (Platt) calibration is more stable than isotonic on a few thousand photos.
-    classifier = CalibratedClassifierCV(logistic_regression, method="sigmoid", cv=5)
-    classifier.fit(embeddings, is_damaged)
-    return classifier
 
 
 def evaluate(is_damaged: np.ndarray, p_damaged: np.ndarray) -> dict:
@@ -81,7 +69,7 @@ def main(data_dir: Path, model_name: str) -> None:
             print(f"Skipping {event}: only one class in this event")
             continue
 
-        classifier = train(embeddings[~is_test], is_damaged[~is_test])
+        classifier = train_classifier(embeddings[~is_test], is_damaged[~is_test])
         p_damaged = classifier.predict_proba(embeddings[is_test])[:, 1]
         results[event] = evaluate(is_damaged[is_test], p_damaged)
 
@@ -94,7 +82,7 @@ def main(data_dir: Path, model_name: str) -> None:
     p_damaged = np.zeros(len(labels))
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
     for train_rows, test_rows in folds.split(embeddings, is_damaged):
-        classifier = train(embeddings[train_rows], is_damaged[train_rows])
+        classifier = train_classifier(embeddings[train_rows], is_damaged[train_rows])
         p_damaged[test_rows] = classifier.predict_proba(embeddings[test_rows])[:, 1]
     results["(random split, all events)"] = evaluate(is_damaged, p_damaged)
 

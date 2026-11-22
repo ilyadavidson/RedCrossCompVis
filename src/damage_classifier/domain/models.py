@@ -18,6 +18,7 @@ class FlagReason(StrEnum):
     SPOT_CHECK = "spot_check"
 
     # From the quality check
+    MISSING_PHOTO = "missing_photo"
     LOW_RESOLUTION = "low_resolution"
     TOO_DARK = "too_dark"
     TOO_BRIGHT = "too_bright"

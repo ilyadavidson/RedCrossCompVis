@@ -35,8 +35,8 @@ data/, models/ local only, not in git
 
 ```bash
 cp .env.example .env      # fill in KOBO_TOKEN etc.
-make install              # API + dev tools
-make install-ml           # + torch, transformers, scikit-learn, notebooks
+make install              # API, image models, dev tools (several GB: torch)
+make install-notebooks    # + Jupyter, matplotlib
 make test
 make run                  # http://localhost:8000/health
 ```

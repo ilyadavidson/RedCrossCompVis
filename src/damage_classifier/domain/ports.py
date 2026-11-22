@@ -1,30 +1,25 @@
-"""Interfaces the domain depends on. Adapters (Kobo, DINOv2, sklearn, Blob) implement these."""
+"""Interfaces the scoring service depends on. The real versions live in adapters/;
+tests use simple fakes instead, so they run without Kobo or an image model."""
 
 from collections.abc import Sequence
 from typing import Protocol
 
-import numpy.typing as npt
-
-from damage_classifier.domain.models import Prediction
+import numpy as np
 
 
-class ImageSource(Protocol):
-    def get_image(self, submission_id: int) -> bytes: ...
+class Kobo(Protocol):
+    def download(self, url: str) -> bytes: ...
+
+    def write_results(self, submission_id: int, fields: dict[str, str]) -> None: ...
+
+    def set_validation_status(self, submission_id: int, status: str) -> None: ...
 
 
 class Embedder(Protocol):
-    name: str
-
-    def embed(self, images: Sequence[bytes]) -> npt.NDArray: ...
+    def embed(self, images: Sequence[bytes]) -> np.ndarray: ...
 
 
-class Classifier(Protocol):
+class Model(Protocol):
     version: str
 
-    def predict_proba(self, embeddings: npt.NDArray) -> npt.NDArray:
-        """Calibrated probability of 'damaged' for each embedding."""
-        ...
-
-
-class ResultSink(Protocol):
-    def write(self, predictions: Sequence[Prediction]) -> None: ...
+    def probability_damaged(self, embeddings: np.ndarray) -> np.ndarray: ...
