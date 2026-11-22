@@ -1,0 +1,66 @@
+# Progress log
+
+Shared memory between work sessions and laptops. **Claude: read this at the start of every
+session, and add an entry at the end** (newest at the bottom of the log). Keep entries short:
+what was done, what was decided and why, what is open.
+
+## Project in one paragraph
+
+Volunteer feasibility prototype for the Malagasy Red Cross (~5 h/week, no deadline). Classify
+household damage photos collected in KoboToolbox (`kobo.ifrc.org`), give a calibrated confidence
+score, write it back into Kobo, and send uncertain cases to a person (Validation "On Hold").
+Not a production system: the results feed a go/no-go decision on further investment.
+Damage labels feed aid (grant) decisions, so a wrong "not damaged" is the worst error.
+Full proposal: `docs/proposal.pdf`.
+
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| Frozen foundation model + calibrated logistic regression (no fine-tuning, no LLM) | Cheap, retrains in seconds, reliable confidence scores; LLM descriptions add cost without helping the decision |
+| Thresholds: >= 0.8 damaged (automatic), <= 0.2 likely not damaged, in between needs review | Starting point; final values to be chosen from the Madagascar test curve |
+| Only "damaged" is automatic; everything else is set to On Hold | A wrong "not damaged" can deny someone aid |
+| Kobo `_id` is the key, not `_uuid` | `_uuid` changes on every edit |
+| Use Kobo's `download_large_url` (1280 px JPEG) | No HEIC handling, 14x smaller than the original |
+| Retraining runs on a schedule, not from the webhook | Kobo's webhook does not fire on edits or reviews |
+| Review labels: `human_damage` (reviewer question) wins; "Approved" confirms the AI label | Approving a "needs_review" says nothing about which way |
+| Evaluate per event/region (leave-one-event-out) | The model will always meet a disaster it hasn't seen |
+| Success targets: "see how good we can get" | Agreed with the user; report missed damage, review share and AUC per region |
+
+## Open items (update as they change)
+
+- [ ] Madagascar data: request sent (`docs/data_request.md`), not received yet
+- [ ] Azure subscription and Kobo service account: asked, waiting for an answer
+- [ ] ~8 GB free disk on the main laptop (only ~2 GB): blocks the Docker build and large models
+- [ ] Desk review (separate deliverable), not started
+- [ ] Small fix: only save a retrained model when there are new Kobo reviews
+- [ ] Weight local Kobo examples higher in training (tune on Madagascar data)
+- [ ] Duplicate-photo check in the live service (needs storage, comes with Azure)
+
+## Log
+
+### 2026-11-22: setup, Kobo integration, model pipeline, service, learning loop
+
+- Repo structure following the rodekruis FastAPI guide; coding rules in `CLAUDE.md`.
+- **Kobo integration test** on test project `arXhGvQfoYhQU8NAHWTjDJ` (form
+  `forms/damage_photos_api_test.xlsx`): read, photo download, write-back to hidden fields,
+  Validation status and webhook all work. Details: `docs/kobo_integration_findings.md`.
+- **Data request** written (`docs/data_request.md`) and sent.
+- **Model pipeline on CrisisMMD** (public stand-in, 3,526 photos, 7 disasters):
+  `prepare_crisismmd.py` -> `compute_embeddings.py` -> `train_evaluate.py`.
+  SigLIP 2-base and CLIP-base (mean AUC 0.81 on unseen events) beat DINOv2-base (0.73).
+  CrisisMMD labels are noisy (contact sheets, 64 duplicate pairs with conflicting labels), so it
+  says little about Madagascar. Details: `docs/experiments_crisismmd.md`.
+  Large models not run: disk full.
+- **Quality check** (`services/quality_check.py`, `scripts/quality_report.py`): resolution, blur,
+  exposure, contrast, perceptual hash for duplicates. Fixed: blur measured only on shrunk photos,
+  never enlarged ones.
+- **Service**: `POST /webhook/kobo` (X-API-Key) -> background scoring -> write-back. Tested live
+  with Kobo through a temporary Cloudflare tunnel (now stopped; REST Service in Kobo deleted).
+- **Learning loop** (`scripts/retrain_from_kobo.py`): reviewed Kobo submissions -> challenger
+  model -> kept only if at least as good on the fixed test set (1 in 5 photos by checksum).
+  `human_damage` changed from hidden to a reviewer-only question (hidden fields can't be edited
+  in Kobo). Tested with 1 review: works, no measurable change (expected).
+- **Dockerfile** written, not built yet (no Docker, too little disk).
+- Current model: `2026-11-22T1726-crisismmd+kobo-siglip2-base-patch16-224` (only on the main
+  laptop; `models/` is not in git).
