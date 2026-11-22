@@ -1,0 +1,37 @@
+"""Core domain types. Pure Python: no FastAPI, Kobo or torch imports here."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class DamageLabel(StrEnum):
+    DAMAGED = "damaged"
+    LIKELY_NOT_DAMAGED = "likely_not_damaged"
+    NEEDS_REVIEW = "needs_review"
+
+
+class FlagReason(StrEnum):
+    """Why a photo needs a human look. Quality-check reasons are added when that step is built."""
+
+    NONE = "none"
+    LOW_CONFIDENCE = "low_confidence"
+    SPOT_CHECK = "spot_check"
+
+
+@dataclass(frozen=True)
+class Thresholds:
+    damaged: float = 0.8
+    not_damaged: float = 0.2
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.not_damaged < self.damaged <= 1.0:
+            raise ValueError("Expected 0 <= not_damaged < damaged <= 1")
+
+
+@dataclass(frozen=True)
+class Prediction:
+    submission_id: int
+    label: DamageLabel
+    probability_damaged: float | None
+    flag_reason: FlagReason
+    model_version: str

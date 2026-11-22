@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets - never commit tokens
+.env
+
+# Data and model artefacts - too large for git, and may contain sensitive images.
+# Keep them locally or in Azure Blob / SharePoint.
+data/*
+!data/README.md
+models/*
+!models/README.md
+*.parquet
+*.npy
+*.joblib
+*.pt
+*.safetensors
+
+# Images anywhere in the repo
+*.jpg
+*.jpeg
+*.png
+*.heic
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
