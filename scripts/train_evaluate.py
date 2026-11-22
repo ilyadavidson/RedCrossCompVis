@@ -15,6 +15,7 @@ import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, roc_auc_score
+from sklearn.model_selection import StratifiedKFold
 
 from damage_classifier.domain.decision import decide
 from damage_classifier.domain.models import DamageLabel, Thresholds
@@ -82,6 +83,16 @@ def main(data_dir: Path) -> None:
         classifier = train(embeddings[~is_test], is_damaged[~is_test])
         p_damaged = classifier.predict_proba(embeddings[is_test])[:, 1]
         results[event] = evaluate(is_damaged[is_test], p_damaged)
+
+    # For comparison: a random split mixes all events in both training and test.
+    # If this scores much better than the per-event rows, the difficulty is the shift
+    # between disasters rather than the task itself.
+    p_damaged = np.zeros(len(labels))
+    folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+    for train_rows, test_rows in folds.split(embeddings, is_damaged):
+        classifier = train(embeddings[train_rows], is_damaged[train_rows])
+        p_damaged[test_rows] = classifier.predict_proba(embeddings[test_rows])[:, 1]
+    results["(random split, all events)"] = evaluate(is_damaged, p_damaged)
 
     table = pd.DataFrame(results).T
     print(f"\nThresholds: damaged >= {THRESHOLDS.damaged}, not damaged <= {THRESHOLDS.not_damaged}")
