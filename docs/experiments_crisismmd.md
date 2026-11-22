@@ -31,3 +31,35 @@ Embedding all 3,526 photos takes about 2 minutes per model on an Apple Silicon G
   learning loop) is therefore essential.
 - CrisisMMD is a weak proxy for Madagascar: mixed social-media photos (aerial, news, text),
   crowd-sourced labels, few undamaged examples.
+
+## Label quality (contact sheets, 20 random photos per class)
+
+`scripts/contact_sheet.py data/crisismmd severity`
+
+- **little_or_no_damage** contains clear damage (debris fields, destroyed beach houses, trees on
+  houses, flooded streets) and photos without any building (fire truck, cattle, helicopter,
+  orange sky). Roughly a third of the sample looks mislabelled for a house-damage task.
+- **mild_damage** contains collapsed buildings and a sinkhole, plus news screenshots (Guardian,
+  Al Jazeera logos), a map screenshot and posed group photos.
+- **severe_damage** is dominated by dramatic scenes: wildfires, floods, aerial views. Very few
+  photos show one house.
+- So the model can learn "dramatic disaster scene" rather than "damaged house". This, not the
+  method, likely limits the scores above.
+
+## Duplicates (perceptual hash, <= 4 differing bits)
+
+- 320 pairs of (nearly) identical photos, involving 414 photos (12%); mostly retweets.
+- 64 pairs have a different severity label, 10 even a different binary label: direct evidence of
+  label noise.
+- 13 pairs cross events; the rest sit within one event, which flatters the random-split scores.
+
+## Quality check (`scripts/quality_report.py`)
+
+Default limits flag 9% of photos: 236 low resolution (< 300 px short side), 43 blurry,
+21 too dark, 13 low contrast, 4 too bright.
+
+- First version enlarged small photos before measuring blur, so the "worst blur" photos were
+  really low-resolution ones. Fixed: photos are only shrunk, never enlarged.
+- After the fix, the worst blur photos are genuinely unsharp (smoke, rain, fog, motion, night).
+- "Too dark" catches night photos, and also screenshots with black bars.
+- Limits to be re-tuned on Madagascar photos (Kobo large JPEGs, 1280 px).

@@ -11,11 +11,18 @@ class DamageLabel(StrEnum):
 
 
 class FlagReason(StrEnum):
-    """Why a photo needs a human look. Quality-check reasons are added when that step is built."""
+    """Why a photo needs a human look. Written to Kobo as ai_flag_reason."""
 
     NONE = "none"
     LOW_CONFIDENCE = "low_confidence"
     SPOT_CHECK = "spot_check"
+
+    # From the quality check
+    LOW_RESOLUTION = "low_resolution"
+    TOO_DARK = "too_dark"
+    TOO_BRIGHT = "too_bright"
+    LOW_CONTRAST = "low_contrast"
+    BLURRY = "blurry"
 
 
 @dataclass(frozen=True)
