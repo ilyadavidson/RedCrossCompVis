@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 
 from damage_classifier import __version__
 from damage_classifier.api.schemas import HealthResponse, WebhookResponse
-from damage_classifier.services.scoring import score_submission
+from damage_classifier.pipeline import score_submission
 
 router = APIRouter()
 

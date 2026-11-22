@@ -64,3 +64,20 @@ Full proposal: `docs/proposal.pdf`.
 - **Dockerfile** written, not built yet (no Docker, too little disk).
 - Current model: `2026-11-22T1726-crisismmd+kobo-siglip2-base-patch16-224` (only on the main
   laptop; `models/` is not in git).
+
+### 2026-11-22 (later): cleanup into pipeline.py
+
+- New `src/damage_classifier/pipeline.py`: the three pipelines as readable step lists, each
+  step a function in its own module. **Read this file first to understand the project.**
+  - `evaluate_model` / `build_model` (offline), `score_submission` (live, called by the
+    webhook), `learn_from_reviews` (nightly).
+  - Command line: `python -m damage_classifier.pipeline evaluate|build|learn ...`
+- Logic from the old scripts moved into step modules: `services/datasets.py`,
+  `services/embeddings.py` (cached per image model), `services/evaluation.py`,
+  `services/training.py`, `services/learning.py`, `services/scoring.py`.
+  Removed: `compute_embeddings.py`, `train_evaluate.py`, `train_model.py`, `retrain_from_kobo.py`
+  (replaced by `pipeline evaluate/build/learn`).
+- Fixed: model versions now include seconds (`2026-11-22T174117-...`). With minutes only, two
+  models saved in the same minute could sort the wrong way, so the service loaded the wrong one.
+- Verified: evaluate/build/learn give the same results as before (SigLIP 2 mean AUC 0.81; learn
+  compares 0.8405 vs 0.8405). 26 tests pass.

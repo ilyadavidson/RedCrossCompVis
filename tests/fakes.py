@@ -35,10 +35,14 @@ def submission(submission_id: int = 1, with_photo: bool = True) -> dict:
 
 
 class FakeKobo:
-    def __init__(self, photo: bytes):
+    def __init__(self, photo: bytes, submissions: list[dict] | None = None):
         self.photo = photo
+        self.submissions = submissions or []
         self.written: dict[int, dict[str, str]] = {}
         self.validation_status: dict[int, str] = {}
+
+    def get_submissions(self) -> list[dict]:
+        return self.submissions
 
     def download(self, url: str) -> bytes:
         assert url == PHOTO_URL

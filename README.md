@@ -7,6 +7,10 @@ Exploratory, not a production system. Proposal: `docs/proposal.pdf`. Progress an
 
 ## How it works
 
+**Start with [`src/damage_classifier/pipeline.py`](src/damage_classifier/pipeline.py)**: it lists
+every step of the three pipelines (build a model, score a submission, learn from reviews) as
+readable function calls, each pointing to its own module.
+
 1. A photo arrives from Kobo (REST Service webhook, `POST /webhook/kobo`).
 2. Quality check: blur, exposure, contrast, resolution.
 3. A frozen foundation model (currently SigLIP 2) turns the photo into an embedding.
@@ -14,7 +18,7 @@ Exploratory, not a production system. Proposal: `docs/proposal.pdf`. Progress an
 5. Thresholds: `>= 0.8` damaged, `<= 0.2` likely not damaged, in between needs review.
 6. Results are written to hidden fields in the Kobo form; everything except "damaged" is set to
    "On Hold" for a person to check.
-7. Nightly (`scripts/retrain_from_kobo.py`): reviews done in Kobo become new training labels.
+7. Nightly (`pipeline learn`): reviews done in Kobo become new training labels.
 
 ## Setting up a new laptop
 
@@ -39,9 +43,8 @@ cp .env.example .env
 **3. Data and a trained model** (not in git; about 0.5 GB of photos):
 
 ```bash
-.venv/bin/python scripts/prepare_crisismmd.py                                        # download photos
-.venv/bin/python scripts/compute_embeddings.py data/crisismmd google/siglip2-base-patch16-224
-.venv/bin/python scripts/train_model.py data/crisismmd google/siglip2-base-patch16-224
+.venv/bin/python scripts/prepare_crisismmd.py          # download the photos
+.venv/bin/python -m damage_classifier.pipeline build data/crisismmd google/siglip2-base-patch16-224
 ```
 
 Or copy the `data/` and `models/` folders from the other laptop.
@@ -70,13 +73,25 @@ Always `git pull` before starting and make sure the last session pushed before s
 
 ## Useful commands
 
+The pipelines (`python -m damage_classifier.pipeline ...`, run with `.venv/bin/python`):
+
+| What | Command |
+|---|---|
+| How well does an image model work on unseen events? | `pipeline evaluate <data_dir> <image_model>` |
+| Train and save the model the service uses | `pipeline build <data_dir> <image_model>` |
+| Retrain with Kobo reviews (keeps it only if at least as good) | `pipeline learn <data_dir>` |
+
+Image models tried so far: `google/siglip2-base-patch16-224` (best), `openai/clip-vit-base-patch16`,
+`facebook/dinov2-base`.
+
+Other tools:
+
 | What | Command |
 |---|---|
 | Tests / lint | `make test` / `make lint` |
-| Compare models on a dataset | `scripts/compute_embeddings.py <data_dir> <model>` then `scripts/train_evaluate.py <data_dir> <model>` |
 | Check photo quality, find duplicates | `scripts/quality_report.py <data_dir>` |
 | Look at random photos per label | `scripts/contact_sheet.py <data_dir> label` |
-| Retrain with Kobo reviews | `scripts/retrain_from_kobo.py <data_dir>` |
+| Download the CrisisMMD stand-in dataset | `scripts/prepare_crisismmd.py` |
 | Test the Kobo connection | `scripts/kobo_integration_test.py` |
 
 A dataset folder needs a `labels.csv` with columns `image_path, label, group`
@@ -88,11 +103,13 @@ Follows the [rodekruis FastAPI guide](https://github.com/rodekruis/python-knowle
 
 ```
 src/damage_classifier/
+  pipeline.py  the three pipelines, step by step: read this first
   domain/      pure logic: labels, thresholds, decision rule, interfaces (ports)
-  services/    scoring, quality check, training, learning from reviews
+  services/    one module per step: datasets, embeddings, evaluation, training, quality check,
+               scoring, learning from reviews
   adapters/    Kobo client, image embedder, model files
   api/         FastAPI app, webhook route, startup
-scripts/       data preparation, experiments, training, retraining, Kobo test
+scripts/       one-off tools: dataset download, quality report, contact sheets, Kobo test
 forms/         XLSForm for the Kobo test project
 docs/          proposal, progress log, findings, experiments, data request
 data/, models/ local only, not in git

@@ -1,7 +1,8 @@
 from fakes import FakeKobo, dark_photo, fake_services, good_photo, submission
 
 from damage_classifier.domain.models import DamageLabel, FlagReason
-from damage_classifier.services.scoring import ON_HOLD, score_submission
+from damage_classifier.pipeline import score_submission
+from damage_classifier.services.scoring import ON_HOLD
 
 
 def score(kobo: FakeKobo, probability: float, with_photo: bool = True):

@@ -1,13 +1,8 @@
-"""Score one Kobo submission: photo -> quality check -> model -> decision -> back into Kobo."""
-
-import logging
+"""The steps for scoring one Kobo submission. The order they run in is in pipeline.py."""
 
 from damage_classifier.domain.decision import decide
 from damage_classifier.domain.models import DamageLabel, FlagReason, Prediction, Thresholds
 from damage_classifier.domain.ports import Embedder, Kobo, Model
-from damage_classifier.services.quality_check import QualityLimits, judge, measure, open_photo
-
-logger = logging.getLogger(__name__)
 
 # Kobo's Validation status for "a person needs to look at this".
 ON_HOLD = "validation_status_on_hold"
@@ -23,49 +18,22 @@ def find_photo_url(submission: dict) -> str | None:
     return attachments[0]["download_large_url"]
 
 
-def score_submission(
-    submission: dict,
-    kobo: Kobo,
-    embedder: Embedder,
-    model: Model,
-    thresholds: Thresholds,
-    limits: QualityLimits,
-) -> Prediction:
-    submission_id = submission["_id"]
-    photo_url = find_photo_url(submission)
+def predict_damage(photo: bytes, embedder: Embedder, model: Model) -> float:
+    """Calibrated probability that the photo shows a damaged house."""
+    embedding = embedder.embed([photo])
+    return float(model.probability_damaged(embedding)[0])
 
-    if photo_url is None:
-        prediction = Prediction(
-            submission_id=submission_id,
-            label=DamageLabel.NEEDS_REVIEW,
-            probability_damaged=None,
-            flag_reason=FlagReason.MISSING_PHOTO,
-            model_version=model.version,
-        )
-    else:
-        photo_bytes = kobo.download(photo_url)
-        quality_problem = judge(measure(open_photo(photo_bytes)), limits)
 
-        # Score every photo, also poor-quality ones: the score still helps the reviewer.
-        probability = float(model.probability_damaged(embedder.embed([photo_bytes]))[0])
-        label, flag_reason = decide(probability, thresholds)
+def decide_with_quality(
+    probability: float, quality_problem: FlagReason, thresholds: Thresholds
+) -> tuple[DamageLabel, FlagReason]:
+    label, flag_reason = decide(probability, thresholds)
 
-        # A quality problem always sends the photo to a person, whatever the score.
-        if quality_problem != FlagReason.NONE:
-            label = DamageLabel.NEEDS_REVIEW
-            flag_reason = quality_problem
+    # A quality problem always sends the photo to a person, whatever the score.
+    if quality_problem != FlagReason.NONE:
+        return DamageLabel.NEEDS_REVIEW, quality_problem
 
-        prediction = Prediction(
-            submission_id=submission_id,
-            label=label,
-            probability_damaged=probability,
-            flag_reason=flag_reason,
-            model_version=model.version,
-        )
-
-    write_back(kobo, prediction)
-    logger.info("Scored submission %s: %s", submission_id, prediction)
-    return prediction
+    return label, flag_reason
 
 
 def write_back(kobo: Kobo, prediction: Prediction) -> None:

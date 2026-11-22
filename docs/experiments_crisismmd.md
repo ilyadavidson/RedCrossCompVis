@@ -6,7 +6,8 @@ Binary label: damaged (severe + mild, 87%) vs not damaged (little or no damage, 
 Setup: frozen foundation model -> embedding -> logistic regression (class-balanced) with sigmoid
 calibration. Thresholds: damaged >= 0.8, likely not damaged <= 0.2, review in between.
 Evaluation: leave-one-event-out (train on 6 disasters, test on the 7th), plus a random 5-fold
-split for comparison. Scripts: `prepare_crisismmd.py`, `compute_embeddings.py`, `train_evaluate.py`.
+split for comparison. Reproduce with `scripts/prepare_crisismmd.py`, then
+`python -m damage_classifier.pipeline evaluate data/crisismmd <image_model>`.
 
 ## Foundation model comparison (2026-11-22)
 

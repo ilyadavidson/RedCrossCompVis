@@ -30,5 +30,7 @@ def load_latest_model(models_dir: Path) -> TrainedModel:
     # Versions start with a timestamp, so the last one alphabetically is the newest.
     paths = sorted(models_dir.glob("*.joblib"))
     if not paths:
-        raise FileNotFoundError(f"No trained model in {models_dir}; run scripts/train_model.py")
+        raise FileNotFoundError(
+            f"No trained model in {models_dir}; run: python -m damage_classifier.pipeline build"
+        )
     return joblib.load(paths[-1])

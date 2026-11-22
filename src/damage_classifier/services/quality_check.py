@@ -40,6 +40,11 @@ class QualityLimits:
     min_contrast: float = 20.0
 
 
+def check_quality(photo: bytes, limits: QualityLimits) -> FlagReason:
+    """The photo's quality problem, or FlagReason.NONE if it is fine."""
+    return judge(measure(open_photo(photo)), limits)
+
+
 def open_photo(image_bytes: bytes) -> Image.Image:
     image = Image.open(io.BytesIO(image_bytes))
     # Phone photos often store their rotation in EXIF instead of in the pixels.

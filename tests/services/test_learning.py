@@ -1,5 +1,20 @@
-from damage_classifier.services.learning import APPROVED, label_from_review
+from fakes import FakeKobo, good_photo, submission
+
+from damage_classifier.services.learning import APPROVED, fetch_reviewed_photos, label_from_review
 from damage_classifier.services.training import is_fixed_test
+
+
+def test_only_reviewed_submissions_with_a_photo_are_fetched():
+    corrected = {**submission(1), "human_damage": "not_damaged"}
+    confirmed = {**submission(2), **approved("damaged")}
+    not_reviewed = submission(3)
+    no_photo = {**submission(4, with_photo=False), "human_damage": "damaged"}
+    kobo = FakeKobo(good_photo(), [corrected, confirmed, not_reviewed, no_photo])
+
+    photos, damaged = fetch_reviewed_photos(kobo)
+
+    assert len(photos) == 2
+    assert damaged.tolist() == [False, True]
 
 
 def approved(ai_damage: str) -> dict:
