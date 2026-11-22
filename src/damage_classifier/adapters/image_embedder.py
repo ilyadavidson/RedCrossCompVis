@@ -7,11 +7,11 @@ from PIL import Image, ImageOps
 from transformers import AutoImageProcessor, AutoModel
 
 
-class Dinov2Embedder:
-    """Turns photos into embeddings with a frozen DINOv2 model.
+class ImageEmbedder:
+    """Turns photos into embeddings with a frozen foundation model from Hugging Face.
 
-    The model is never trained; it only describes each photo as a vector of numbers
-    (768 for dinov2-base). Our own classifier is trained on top of those vectors.
+    Works with DINOv2, SigLIP 2 and CLIP. The model is never trained; it only describes each
+    photo as a vector of numbers. Our own classifier is trained on top of those vectors.
     """
 
     def __init__(self, model_name: str = "facebook/dinov2-base"):
@@ -26,9 +26,13 @@ class Dinov2Embedder:
         inputs = self.processor(images=pil_images, return_tensors="pt").to(self.device)
 
         with torch.no_grad():
-            outputs = self.model(**inputs)
+            if "dinov2" in self.name:
+                outputs = self.model(**inputs)
+            else:
+                # CLIP and SigLIP have a text half and an image half; we only need the image half.
+                outputs = self.model.get_image_features(**inputs)
 
-        # pooler_output is DINOv2's summary of the whole image (the normalised CLS token).
+        # pooler_output is the model's summary of the whole image.
         return outputs.pooler_output.cpu().numpy()
 
     @staticmethod

@@ -3,8 +3,8 @@
 Leave-one-event-out: for each disaster event, train on all other events and test on this one.
 That mimics the real situation: the model will always be used on a disaster it hasn't seen.
 
-Usage:  .venv/bin/python scripts/train_evaluate.py data/crisismmd
-Needs labels.csv and embeddings.npz in that folder (see compute_embeddings.py).
+Usage:  .venv/bin/python scripts/train_evaluate.py data/crisismmd facebook/dinov2-base
+Needs labels.csv and the model's embeddings in that folder (see compute_embeddings.py).
 """
 
 import sys
@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from compute_embeddings import embeddings_path
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, roc_auc_score
@@ -62,9 +63,9 @@ def evaluate(is_damaged: np.ndarray, p_damaged: np.ndarray) -> dict:
     }
 
 
-def main(data_dir: Path) -> None:
+def main(data_dir: Path, model_name: str) -> None:
     labels = pd.read_csv(data_dir / "labels.csv")
-    saved = np.load(data_dir / "embeddings.npz")
+    saved = np.load(embeddings_path(data_dir, model_name))
 
     # The embeddings were saved in the same order as labels.csv; check that before trusting it.
     assert list(saved["image_path"]) == labels["image_path"].tolist()
@@ -84,6 +85,9 @@ def main(data_dir: Path) -> None:
         p_damaged = classifier.predict_proba(embeddings[is_test])[:, 1]
         results[event] = evaluate(is_damaged[is_test], p_damaged)
 
+    # One summary number per metric, to compare models at a glance.
+    results["(mean over events)"] = pd.DataFrame(results).T.mean().to_dict()
+
     # For comparison: a random split mixes all events in both training and test.
     # If this scores much better than the per-event rows, the difficulty is the shift
     # between disasters rather than the task itself.
@@ -95,10 +99,11 @@ def main(data_dir: Path) -> None:
     results["(random split, all events)"] = evaluate(is_damaged, p_damaged)
 
     table = pd.DataFrame(results).T
-    print(f"\nThresholds: damaged >= {THRESHOLDS.damaged}, not damaged <= {THRESHOLDS.not_damaged}")
-    print("Each row: trained on all other events, tested on this one.\n")
+    print(f"\nModel: {model_name}")
+    print(f"Thresholds: damaged >= {THRESHOLDS.damaged}, not damaged <= {THRESHOLDS.not_damaged}")
+    print("Each event row: trained on all other events, tested on this one.\n")
     print(table.to_string(float_format=lambda x: f"{x:.2f}"))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2])
