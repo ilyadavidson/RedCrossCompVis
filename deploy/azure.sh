@@ -10,7 +10,8 @@
 
 set -euo pipefail
 
-RESOURCE_GROUP="${RESOURCE_GROUP:-damage-classifier}"
+# The 510 subscription gives us one resource group (we are Owner of it, not of the subscription).
+RESOURCE_GROUP="${RESOURCE_GROUP:-kobo-vision}"
 LOCATION="${LOCATION:-westeurope}"
 DATASET="crisismmd"  # the base training data the nightly job retrains on
 
@@ -24,7 +25,10 @@ IMAGE_TAG="$(git rev-parse --short HEAD)"
 
 
 create_resource_group() {
-  az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --output none
+  # Only create it if it doesn't exist: creating needs rights on the whole subscription.
+  if [ "$(az group exists --name "$RESOURCE_GROUP")" = "false" ]; then
+    az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --output none
+  fi
 }
 
 # Deploy main.bicep. With deploy_app=false only the registry, storage and environment;

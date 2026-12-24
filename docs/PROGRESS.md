@@ -30,7 +30,9 @@ Full proposal: `docs/proposal.pdf`.
 ## Open items (update as they change)
 
 - [ ] Madagascar data: owner confirmed it is coming (2026-12-24)
-- [ ] Azure: subscription confirmed. To do: `az login`, `deploy/azure.sh setup`, point a Kobo
+- [ ] Azure: subscription "510 - Response Readiness", resource group `kobo-vision` (we are Owner
+  of the group only). **Blocked:** a subscription admin must register `Microsoft.App`. Then
+  `deploy/azure.sh setup`, point a Kobo
   REST Service at the printed webhook URL, test with a submission
 - [ ] Kobo service account with edit rights: confirmed, to receive; then put its token in `.env`
   and run `deploy/azure.sh update`
