@@ -5,14 +5,14 @@ measure every photo, look at the worst ones per metric, then set the limits (see
 scripts/quality_report.py).
 """
 
-import io
 from dataclasses import dataclass
 
 import cv2
 import imagehash
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
+from damage_classifier.adapters.image_embedder import open_photo
 from damage_classifier.domain.models import FlagReason
 
 # Large photos are shrunk to this width before measuring, so blur scores are comparable
@@ -43,12 +43,6 @@ class QualityLimits:
 def check_quality(photo: bytes, limits: QualityLimits) -> FlagReason:
     """The photo's quality problem, or FlagReason.NONE if it is fine."""
     return judge(measure(open_photo(photo)), limits)
-
-
-def open_photo(image_bytes: bytes) -> Image.Image:
-    image = Image.open(io.BytesIO(image_bytes))
-    # Phone photos often store their rotation in EXIF instead of in the pixels.
-    return ImageOps.exif_transpose(image).convert("RGB")
 
 
 def measure(photo: Image.Image) -> QualityMetrics:

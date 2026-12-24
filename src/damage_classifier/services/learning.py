@@ -5,7 +5,9 @@ from dataclasses import dataclass
 import numpy as np
 from sklearn.metrics import brier_score_loss, roc_auc_score
 
-from damage_classifier.domain.ports import Kobo, Model
+from damage_classifier.adapters.model_file import TrainedModel
+from damage_classifier.domain.ports import Embedder, Kobo, Model
+from damage_classifier.services.embeddings import BATCH_SIZE
 from damage_classifier.services.scoring import find_photo_url
 
 APPROVED = "validation_status_approved"
@@ -42,6 +44,28 @@ def fetch_reviews(kobo: Kobo) -> list[Review]:
 def review_labels(reviews: list[Review]) -> dict[int, bool]:
     """Submission id -> damaged. Stored with each model to see whether reviews have changed."""
     return {review.submission_id: review.damaged for review in reviews}
+
+
+def has_new_reviews(reviews: list[Review], model: TrainedModel) -> bool:
+    """Whether there is anything to learn: reviews the model wasn't trained on, or changed ones."""
+    if not reviews:
+        return False
+    return review_labels(reviews) != model.reviews
+
+
+def embed_reviewed_photos(
+    reviews: list[Review], kobo: Kobo, embedder: Embedder
+) -> tuple[np.ndarray, np.ndarray]:
+    """Download the reviewed photos. Returns their embeddings, and whether each is damaged."""
+    embeddings = []
+    # A few photos at a time, so hundreds of reviews don't all sit in memory as images at once.
+    for start in range(0, len(reviews), BATCH_SIZE):
+        batch = reviews[start : start + BATCH_SIZE]
+        photos = [kobo.download(review.photo_url) for review in batch]
+        embeddings.append(embedder.embed(photos))
+
+    damaged = np.array([review.damaged for review in reviews])
+    return np.concatenate(embeddings), damaged
 
 
 def label_from_review(submission: dict) -> str | None:

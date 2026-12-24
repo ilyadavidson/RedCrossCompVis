@@ -23,5 +23,6 @@ class Embedder(Protocol):
 
 class Model(Protocol):
     version: str
+    embedding_model: str  # the image model the classifier was trained on
 
     def probability_damaged(self, embeddings: np.ndarray) -> np.ndarray: ...

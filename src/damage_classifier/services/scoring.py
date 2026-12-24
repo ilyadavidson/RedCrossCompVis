@@ -27,13 +27,11 @@ def predict_damage(photo: bytes, embedder: Embedder, model: Model) -> float:
 def decide_with_quality(
     probability: float, quality_problem: FlagReason, thresholds: Thresholds
 ) -> tuple[DamageLabel, FlagReason]:
-    label, flag_reason = decide(probability, thresholds)
-
     # A quality problem always sends the photo to a person, whatever the score.
     if quality_problem != FlagReason.NONE:
         return DamageLabel.NEEDS_REVIEW, quality_problem
 
-    return label, flag_reason
+    return decide(probability, thresholds)
 
 
 def write_back(kobo: Kobo, prediction: Prediction) -> None:

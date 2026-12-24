@@ -3,6 +3,8 @@ from pathlib import Path
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from damage_classifier.domain.models import Thresholds
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -17,8 +19,11 @@ class Settings(BaseSettings):
     threshold_damaged: float = 0.8
     threshold_not_damaged: float = 0.2
 
-    data_dir: Path = Path("data")
+    # Trained classifiers; the service and the nightly retraining use the newest one.
     models_dir: Path = Path("models")
+
+    def thresholds(self) -> Thresholds:
+        return Thresholds(damaged=self.threshold_damaged, not_damaged=self.threshold_not_damaged)
 
 
 def get_settings() -> Settings:

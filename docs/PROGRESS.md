@@ -103,3 +103,17 @@ Full proposal: `docs/proposal.pdf`.
 - Estimated cost ~40-50 euro/month (always-on container; `minReplicas=0` is almost free but adds
   a ~1 minute cold start).
 - 28 tests pass.
+
+### 2026-12-24 (later): cleanup while waiting for Microsoft.App registration
+
+- Sent the 510 admin the request to register `Microsoft.App` on the subscription.
+- Readability: every pipeline in `pipeline.py` is now only a list of named steps. New steps
+  `has_new_reviews` and `embed_reviewed_photos` (learning.py, the latter in batches of 32 to
+  limit memory); `evaluate_per_event` split into `leave_one_event_out` + `random_split`.
+- One place for each thing: `Settings.thresholds()`, `KoboClient.from_settings()`,
+  `open_photo` (in image_embedder.py; used by the quality check too).
+- Removed dead code: `DATA_DIR` setting, empty `notebooks/` and its install option, empty
+  `tests/adapters/`. `scripts/kobo_integration_test.py` now uses `KoboClient` (use it to check
+  the service account token; it writes dummy results into the first test submission).
+- Verified: 30 tests pass; evaluate gives the same scores (mean AUC 0.81); learn keeps the
+  current model (no new reviews); Kobo check passes.

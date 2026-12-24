@@ -14,12 +14,24 @@ from damage_classifier.services.training import train_classifier
 def evaluate_per_event(
     labels: pd.DataFrame, embeddings: np.ndarray, thresholds: Thresholds
 ) -> pd.DataFrame:
-    """Leave-one-event-out: for each event, train on all other events and test on this one.
+    """One row of scores per event, a mean over events and, for comparison, a random split.
 
-    Returns one row of scores per event, plus a mean over events and, for comparison, a random
-    split. If the random split scores much better, the difficulty is the shift between
-    disasters rather than the task itself.
+    If the random split scores much better, the difficulty is the shift between disasters
+    rather than the task itself.
     """
+    results = leave_one_event_out(labels, embeddings, thresholds)
+
+    # One summary number per metric, to compare image models at a glance.
+    results["(mean over events)"] = pd.DataFrame(results).T.mean().to_dict()
+
+    results["(random split, all events)"] = random_split(labels, embeddings, thresholds)
+    return pd.DataFrame(results).T
+
+
+def leave_one_event_out(
+    labels: pd.DataFrame, embeddings: np.ndarray, thresholds: Thresholds
+) -> dict[str, dict]:
+    """For each event: train on all other events, test on this one."""
     damaged = is_damaged(labels)
     results = {}
 
@@ -34,17 +46,20 @@ def evaluate_per_event(
         p_damaged = classifier.predict_proba(embeddings[is_test])[:, 1]
         results[event] = scores(damaged[is_test], p_damaged, thresholds)
 
-    # One summary number per metric, to compare image models at a glance.
-    results["(mean over events)"] = pd.DataFrame(results).T.mean().to_dict()
+    return results
 
+
+def random_split(labels: pd.DataFrame, embeddings: np.ndarray, thresholds: Thresholds) -> dict:
+    """Five-fold cross-validation over all photos, with every event mixed into training."""
+    damaged = is_damaged(labels)
     p_damaged = np.zeros(len(labels))
+
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
     for train_rows, test_rows in folds.split(embeddings, damaged):
         classifier = train_classifier(embeddings[train_rows], damaged[train_rows])
         p_damaged[test_rows] = classifier.predict_proba(embeddings[test_rows])[:, 1]
-    results["(random split, all events)"] = scores(damaged, p_damaged, thresholds)
 
-    return pd.DataFrame(results).T
+    return scores(damaged, p_damaged, thresholds)
 
 
 def scores(is_damaged: np.ndarray, p_damaged: np.ndarray, thresholds: Thresholds) -> dict:

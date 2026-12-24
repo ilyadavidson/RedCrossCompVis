@@ -26,18 +26,11 @@ def build_services(settings: Settings) -> Services:
 
     return Services(
         settings=settings,
-        kobo=KoboClient(
-            settings.kobo_url,
-            settings.kobo_token.get_secret_value(),
-            settings.kobo_asset_uid,
-        ),
+        kobo=KoboClient.from_settings(settings),
         # Always embed with the same image model the classifier was trained on.
         embedder=ImageEmbedder(model.embedding_model),
         model=model,
-        thresholds=Thresholds(
-            damaged=settings.threshold_damaged,
-            not_damaged=settings.threshold_not_damaged,
-        ),
+        thresholds=settings.thresholds(),
         limits=QualityLimits(),
     )
 

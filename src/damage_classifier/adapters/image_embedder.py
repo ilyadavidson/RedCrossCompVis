@@ -22,7 +22,7 @@ class ImageEmbedder:
         self.model = AutoModel.from_pretrained(model_name).to(self.device).eval()
 
     def embed(self, images: Sequence[bytes]) -> np.ndarray:
-        pil_images = [self._open(image) for image in images]
+        pil_images = [open_photo(image) for image in images]
         inputs = self.processor(images=pil_images, return_tensors="pt").to(self.device)
 
         with torch.no_grad():
@@ -35,9 +35,8 @@ class ImageEmbedder:
         # pooler_output is the model's summary of the whole image.
         return outputs.pooler_output.cpu().numpy()
 
-    @staticmethod
-    def _open(image_bytes: bytes) -> Image.Image:
-        image = Image.open(io.BytesIO(image_bytes))
-        # Phone photos often store their rotation in EXIF instead of in the pixels.
-        image = ImageOps.exif_transpose(image)
-        return image.convert("RGB")
+
+def open_photo(image_bytes: bytes) -> Image.Image:
+    image = Image.open(io.BytesIO(image_bytes))
+    # Phone photos often store their rotation in EXIF instead of in the pixels.
+    return ImageOps.exif_transpose(image).convert("RGB")

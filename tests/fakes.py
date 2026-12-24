@@ -65,6 +65,7 @@ class FakeModel:
     """Always returns the same probability of damage."""
 
     version = "test-model"
+    embedding_model = "fake-image-model"
 
     def __init__(self, probability: float):
         self.probability = probability

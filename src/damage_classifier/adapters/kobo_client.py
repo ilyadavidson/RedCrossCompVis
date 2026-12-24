@@ -2,8 +2,15 @@
 
 import httpx
 
+from damage_classifier.settings import Settings
+
 
 class KoboClient:
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "KoboClient":
+        token = settings.kobo_token.get_secret_value()
+        return cls(settings.kobo_url, token, settings.kobo_asset_uid)
+
     def __init__(self, url: str, token: str, asset_uid: str):
         self.data_url = f"{url}/api/v2/assets/{asset_uid}/data"
         self.http = httpx.Client(

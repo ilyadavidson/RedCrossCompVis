@@ -104,7 +104,6 @@ var env = [
   { name: 'KOBO_TOKEN', secretRef: 'kobo-token' }
   { name: 'WEBHOOK_API_KEY', secretRef: 'webhook-api-key' }
   { name: 'MODELS_DIR', value: '/mnt/files/models' }
-  { name: 'DATA_DIR', value: '/mnt/files/data' }
 ]
 
 var volumes = [{ name: 'files', storageType: 'AzureFile', storageName: environmentStorage.name }]

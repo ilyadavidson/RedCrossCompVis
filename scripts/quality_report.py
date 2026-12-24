@@ -14,13 +14,8 @@ import numpy as np
 import pandas as pd
 from contact_sheet import make_sheet
 
-from damage_classifier.services.quality_check import (
-    QualityLimits,
-    judge,
-    measure,
-    open_photo,
-    perceptual_hash,
-)
+from damage_classifier.adapters.image_embedder import open_photo
+from damage_classifier.services.quality_check import QualityLimits, judge, measure, perceptual_hash
 
 # For each metric: is a low value bad (True) or a high value bad (False)?
 LOW_IS_BAD = {

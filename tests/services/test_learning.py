@@ -1,8 +1,10 @@
 from fakes import FakeKobo, good_photo, submission
 
+from damage_classifier.adapters.model_file import TrainedModel
 from damage_classifier.services.learning import (
     APPROVED,
     fetch_reviews,
+    has_new_reviews,
     label_from_review,
     review_labels,
 )
@@ -49,3 +51,20 @@ def test_fixed_test_set_is_stable_and_about_one_in_five():
 
     assert 150 < len(test_paths) < 250
     assert test_paths == [path for path in paths if is_fixed_test(path)]
+
+
+def model_trained_on(reviews: dict[int, bool]) -> TrainedModel:
+    return TrainedModel(version="v", embedding_model="m", classifier=None, reviews=reviews)
+
+
+def test_new_or_changed_reviews_are_something_to_learn():
+    kobo = FakeKobo(good_photo(), [{**submission(1), "human_damage": "damaged"}])
+    reviews = fetch_reviews(kobo)
+
+    assert has_new_reviews(reviews, model_trained_on({}))
+    assert has_new_reviews(reviews, model_trained_on({1: False}))  # reviewer changed their mind
+    assert not has_new_reviews(reviews, model_trained_on({1: True}))
+
+
+def test_no_reviews_is_nothing_to_learn():
+    assert not has_new_reviews([], model_trained_on({}))

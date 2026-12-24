@@ -29,7 +29,9 @@ from damage_classifier.services.datasets import fixed_test_rows, is_damaged, loa
 from damage_classifier.services.embeddings import embed_photos
 from damage_classifier.services.evaluation import evaluate_per_event
 from damage_classifier.services.learning import (
+    embed_reviewed_photos,
     fetch_reviews,
+    has_new_reviews,
     is_at_least_as_good,
     review_labels,
 )
@@ -55,13 +57,14 @@ def evaluate_model(data_dir: Path, embedding_model: str) -> pd.DataFrame:
     embeddings = embed_photos(labels, data_dir, embedding_model)
 
     # 3. Train on all events but one, test on that one; repeat for every event
-    return evaluate_per_event(labels, embeddings, thresholds_from_settings())
+    return evaluate_per_event(labels, embeddings, get_settings().thresholds())
 
 
 def build_model(data_dir: Path, embedding_model: str) -> Path:
     """Train the classifier the service will use, and save it in models/."""
     # 1. The labelled photos
     labels = load_labels(data_dir)
+    damaged = is_damaged(labels)
 
     # 2. Each photo -> an embedding (cached)
     embeddings = embed_photos(labels, data_dir, embedding_model)
@@ -71,10 +74,10 @@ def build_model(data_dir: Path, embedding_model: str) -> Path:
 
     # 4. Train a calibrated logistic regression on the embeddings
     model = train_model(
-        embeddings[~is_test], is_damaged(labels)[~is_test], embedding_model, name=data_dir.name
+        embeddings[~is_test], damaged[~is_test], embedding_model, name=data_dir.name
     )
 
-    # 5. Save it; the service loads the newest model when it starts
+    # 5. Save it; the service uses the newest model in models/
     return save_model(model, get_settings().models_dir)
 
 
@@ -133,31 +136,28 @@ def learn_from_reviews(data_dir: Path) -> Path | None:
 
     # 1. The base data the current model was built on, and its embeddings (cached)
     labels = load_labels(data_dir)
-    embeddings = embed_photos(labels, data_dir, current.embedding_model)
     damaged = is_damaged(labels)
+    embeddings = embed_photos(labels, data_dir, current.embedding_model)
     is_test = fixed_test_rows(labels)
 
-    # 2. Submissions a person reviewed in Kobo become new labelled photos
-    kobo = KoboClient(
-        settings.kobo_url, settings.kobo_token.get_secret_value(), settings.kobo_asset_uid
-    )
+    # 2. The submissions a person reviewed in Kobo
+    kobo = KoboClient.from_settings(settings)
     reviews = fetch_reviews(kobo)
     print(f"{len(reviews)} reviewed submissions in Kobo")
 
-    # 3. Nothing to learn if the current model was trained on exactly these reviews
-    if review_labels(reviews) == current.reviews:
+    # 3. Stop if the current model was already trained on exactly these reviews
+    if not has_new_reviews(reviews, current):
         print("No new reviews since the current model")
         return None
 
     # 4. Download the reviewed photos and embed them with the same image model
-    reviewed_photos = [kobo.download(review.photo_url) for review in reviews]
-    reviewed_embeddings = ImageEmbedder(current.embedding_model).embed(reviewed_photos)
-    reviewed_damaged = np.array([review.damaged for review in reviews])
+    embedder = ImageEmbedder(current.embedding_model)
+    review_embeddings, review_damaged = embed_reviewed_photos(reviews, kobo, embedder)
 
     # 5. Train a new model ("challenger") on the base training photos + the reviews
     challenger = train_model(
-        np.concatenate([embeddings[~is_test], reviewed_embeddings]),
-        np.concatenate([damaged[~is_test], reviewed_damaged]),
+        np.concatenate([embeddings[~is_test], review_embeddings]),
+        np.concatenate([damaged[~is_test], review_damaged]),
         current.embedding_model,
         name=f"{data_dir.name}+kobo",
         reviews=review_labels(reviews),
@@ -169,15 +169,7 @@ def learn_from_reviews(data_dir: Path) -> Path | None:
     return None
 
 
-# Helpers and command line
-
-
-def thresholds_from_settings() -> Thresholds:
-    settings = get_settings()
-    return Thresholds(
-        damaged=settings.threshold_damaged,
-        not_damaged=settings.threshold_not_damaged,
-    )
+# Command line
 
 
 def main(command: str, args: list[str]) -> None:
