@@ -28,7 +28,11 @@ from damage_classifier.domain.ports import Embedder, Kobo, Model
 from damage_classifier.services.datasets import fixed_test_rows, is_damaged, load_labels
 from damage_classifier.services.embeddings import embed_photos
 from damage_classifier.services.evaluation import evaluate_per_event
-from damage_classifier.services.learning import fetch_reviewed_photos, is_at_least_as_good
+from damage_classifier.services.learning import (
+    fetch_reviews,
+    is_at_least_as_good,
+    review_labels,
+)
 from damage_classifier.services.quality_check import QualityLimits, check_quality
 from damage_classifier.services.scoring import (
     decide_with_quality,
@@ -137,23 +141,29 @@ def learn_from_reviews(data_dir: Path) -> Path | None:
     kobo = KoboClient(
         settings.kobo_url, settings.kobo_token.get_secret_value(), settings.kobo_asset_uid
     )
-    reviewed_photos, reviewed_damaged = fetch_reviewed_photos(kobo)
-    print(f"{len(reviewed_photos)} reviewed submissions in Kobo")
-    if not reviewed_photos:
+    reviews = fetch_reviews(kobo)
+    print(f"{len(reviews)} reviewed submissions in Kobo")
+
+    # 3. Nothing to learn if the current model was trained on exactly these reviews
+    if review_labels(reviews) == current.reviews:
+        print("No new reviews since the current model")
         return None
 
-    # 3. Embed the reviewed photos with the same image model
+    # 4. Download the reviewed photos and embed them with the same image model
+    reviewed_photos = [kobo.download(review.photo_url) for review in reviews]
     reviewed_embeddings = ImageEmbedder(current.embedding_model).embed(reviewed_photos)
+    reviewed_damaged = np.array([review.damaged for review in reviews])
 
-    # 4. Train a new model ("challenger") on the base training photos + the reviews
+    # 5. Train a new model ("challenger") on the base training photos + the reviews
     challenger = train_model(
         np.concatenate([embeddings[~is_test], reviewed_embeddings]),
         np.concatenate([damaged[~is_test], reviewed_damaged]),
         current.embedding_model,
         name=f"{data_dir.name}+kobo",
+        reviews=review_labels(reviews),
     )
 
-    # 5. Keep it only if it scores at least as well as the current model on the fixed test set
+    # 6. Keep it only if it scores at least as well as the current model on the fixed test set
     if is_at_least_as_good(challenger, current, embeddings[is_test], damaged[is_test]):
         return save_model(challenger, settings.models_dir)
     return None

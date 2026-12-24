@@ -2,7 +2,9 @@
 .venv
 .git
 data
+models
 docs
 notebooks
 tests
+deploy
 **/__pycache__

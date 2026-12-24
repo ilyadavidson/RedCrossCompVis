@@ -1,5 +1,7 @@
 """Learn from reviews done in Kobo: turn them into labels, and compare model versions."""
 
+from dataclasses import dataclass
+
 import numpy as np
 from sklearn.metrics import brier_score_loss, roc_auc_score
 
@@ -18,18 +20,28 @@ AI_LABEL_TO_LABEL = {
 TOLERANCE = 0.005
 
 
-def fetch_reviewed_photos(kobo: Kobo) -> tuple[list[bytes], np.ndarray]:
-    """Photos of every submission a person reviewed in Kobo, and whether each is damaged."""
-    photos = []
-    damaged = []
+@dataclass
+class Review:
+    submission_id: int
+    photo_url: str
+    damaged: bool
+
+
+def fetch_reviews(kobo: Kobo) -> list[Review]:
+    """Every submission with a photo that a person reviewed in Kobo."""
+    reviews = []
     for submission in kobo.get_submissions():
         label = label_from_review(submission)
         photo_url = find_photo_url(submission)
         if label is None or photo_url is None:
             continue
-        photos.append(kobo.download(photo_url))
-        damaged.append(label == "damaged")
-    return photos, np.array(damaged, dtype=bool)
+        reviews.append(Review(submission["_id"], photo_url, damaged=label == "damaged"))
+    return reviews
+
+
+def review_labels(reviews: list[Review]) -> dict[int, bool]:
+    """Submission id -> damaged. Stored with each model to see whether reviews have changed."""
+    return {review.submission_id: review.damaged for review in reviews}
 
 
 def label_from_review(submission: dict) -> str | None:

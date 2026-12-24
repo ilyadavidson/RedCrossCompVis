@@ -1,6 +1,7 @@
 """Stand-ins for Kobo, the image model and the classifier, so tests run offline and fast."""
 
 import io
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -74,7 +75,8 @@ class FakeModel:
 
 def fake_services(kobo: FakeKobo, probability: float = 0.9) -> Services:
     return Services(
-        settings=Settings(webhook_api_key="secret", _env_file=None),
+        # An empty models folder, so the service keeps using the fake model.
+        settings=Settings(webhook_api_key="secret", models_dir=Path("no-models"), _env_file=None),
         kobo=kobo,
         embedder=FakeEmbedder(),
         model=FakeModel(probability),

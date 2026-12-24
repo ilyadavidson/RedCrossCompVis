@@ -3,6 +3,7 @@ import secrets
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 
 from damage_classifier import __version__
+from damage_classifier.api.dependencies import use_newest_model
 from damage_classifier.api.schemas import HealthResponse, WebhookResponse
 from damage_classifier.pipeline import score_submission
 
@@ -31,6 +32,9 @@ def kobo_webhook(
 
     if "_id" not in submission:
         raise HTTPException(status_code=422, detail="Submission has no _id")
+
+    # The nightly retraining may have saved a better model since the service started.
+    use_newest_model(services)
 
     # Reply straight away and score afterwards, so Kobo doesn't time out and retry.
     background_tasks.add_task(

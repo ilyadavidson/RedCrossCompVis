@@ -29,11 +29,13 @@ Full proposal: `docs/proposal.pdf`.
 
 ## Open items (update as they change)
 
-- [ ] Madagascar data: request sent (`docs/data_request.md`), not received yet
-- [ ] Azure subscription and Kobo service account: asked, waiting for an answer
-- [ ] ~8 GB free disk on the main laptop (only ~2 GB): blocks the Docker build and large models
+- [ ] Madagascar data: owner confirmed it is coming (2026-12-24)
+- [ ] Azure: subscription confirmed. To do: `az login`, `deploy/azure.sh setup`, point a Kobo
+  REST Service at the printed webhook URL, test with a submission
+- [ ] Kobo service account with edit rights: confirmed, to receive; then put its token in `.env`
+  and run `deploy/azure.sh update`
+- [ ] Large image models (SigLIP 2-large etc.): need more disk locally, or run on Azure
 - [ ] Desk review (separate deliverable), not started
-- [ ] Small fix: only save a retrained model when there are new Kobo reviews
 - [ ] Weight local Kobo examples higher in training (tune on Madagascar data)
 - [ ] Duplicate-photo check in the live service (needs storage, comes with Azure)
 
@@ -81,3 +83,21 @@ Full proposal: `docs/proposal.pdf`.
   models saved in the same minute could sort the wrong way, so the service loaded the wrong one.
 - Verified: evaluate/build/learn give the same results as before (SigLIP 2 mean AUC 0.81; learn
   compares 0.8405 vs 0.8405). 26 tests pass.
+
+### 2026-12-24: Azure deployment prepared
+
+- Owner meeting: Madagascar data is coming; an Azure subscription and a Kobo service account with
+  edit rights are available.
+- **Azure setup** (`deploy/`): Container Apps (API, always on, 2 vCPU / 4 GB) + a nightly
+  Container Apps Job (`pipeline learn`, 01:00 UTC) + Azure Files share for `models/` and
+  `data/<dataset>/` (labels + cached embeddings only) + registry (image built in the cloud with
+  `az acr build`, so no local Docker or disk needed). `deploy/azure.sh setup|update|upload`.
+  Bicep validated locally; **not deployed yet** (needs `az login` on the Red Cross subscription).
+- Dockerfile: the image model is now baked into the image; trained models come from the share.
+- The API switches to a newer model on the next submission (`use_newest_model`), so the nightly
+  job's model is used without a restart.
+- Fixed: `pipeline learn` saves a new model only when the reviews changed (each model stores the
+  reviews it was trained on). Old model files lack this field: rebuilt `models/` locally.
+- Estimated cost ~40-50 euro/month (always-on container; `minReplicas=0` is almost free but adds
+  a ~1 minute cold start).
+- 28 tests pass.

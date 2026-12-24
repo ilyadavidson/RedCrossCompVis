@@ -9,11 +9,18 @@ from damage_classifier.adapters.model_file import TrainedModel
 
 
 def train_model(
-    embeddings: np.ndarray, is_damaged: np.ndarray, embedding_model: str, name: str
+    embeddings: np.ndarray,
+    is_damaged: np.ndarray,
+    embedding_model: str,
+    name: str,
+    reviews: dict[int, bool] | None = None,
 ) -> TrainedModel:
     """Train a classifier and give it a version name, e.g.
     "2026-11-22T173000-crisismmd-siglip2-base-patch16-224" (written to Kobo as ai_model_version).
-    The timestamp comes first and includes seconds, so sorting by name puts the newest last."""
+    The timestamp comes first and includes seconds, so sorting by name puts the newest last.
+
+    reviews: the Kobo reviews included in the training data (submission id -> damaged), if any.
+    """
     timestamp = datetime.now().strftime("%Y-%m-%dT%H%M%S")
     version = f"{timestamp}-{name}-{embedding_model.split('/')[-1]}"
 
@@ -21,6 +28,7 @@ def train_model(
         version=version,
         embedding_model=embedding_model,
         classifier=train_classifier(embeddings, is_damaged),
+        reviews=reviews or {},
     )
 
 

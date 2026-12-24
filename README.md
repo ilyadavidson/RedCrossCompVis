@@ -55,6 +55,33 @@ Or copy the `data/` and `models/` folders from the other laptop.
 make run                         # http://localhost:8000/health
 ```
 
+## Running on Azure
+
+`deploy/azure.sh` puts the service on Azure Container Apps; `deploy/main.bicep` describes every
+resource. The image is built in the cloud, so Docker isn't needed locally.
+
+```bash
+brew install azure-cli
+az login                         # pick the Red Cross subscription: az account set -s <name>
+deploy/azure.sh setup            # first time (~20 min); prints the webhook URL for Kobo
+deploy/azure.sh update           # after a code change (commit first: the image tag is the commit)
+deploy/azure.sh upload           # copy models/ and the training labels/embeddings again
+```
+
+What runs there:
+
+- **API** (`damage-classifier`): one always-on container, 2 vCPU / 4 GB. Kobo's REST Service
+  calls `https://<app>/webhook/kobo` with the `X-API-Key` header.
+- **Nightly job** (`damage-classifier-learn`, 01:00 UTC): `pipeline learn`. It saves a new model
+  only if there are new reviews and the new model is at least as good; the API switches to it on
+  the next submission.
+- **File share**: `models/` and `data/<dataset>/` (labels.csv and cached embeddings, not photos).
+- Secrets (Kobo token, webhook key) come from `.env` and are stored as Container App secrets.
+
+Logs: Azure portal → Container Apps → damage-classifier → Log stream.
+Expected cost: roughly 40–50 euro/month, mostly the always-on container (`minReplicas` in
+`main.bicep`; 0 is almost free, but the first submission after a quiet period waits ~1 minute).
+
 ## Working with Claude Code on this project
 
 Claude's memory of earlier sessions lives on each laptop separately. The shared history is in
@@ -111,6 +138,7 @@ src/damage_classifier/
   api/         FastAPI app, webhook route, startup
 scripts/       one-off tools: dataset download, quality report, contact sheets, Kobo test
 forms/         XLSForm for the Kobo test project
+deploy/       Azure: main.bicep (resources) and azure.sh (setup / update)
 docs/          proposal, progress log, findings, experiments, data request
 data/, models/ local only, not in git
 ```
