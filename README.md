@@ -82,22 +82,6 @@ Logs: Azure portal → Container Apps → damage-classifier → Log stream.
 Expected cost: roughly 40–50 euro/month, mostly the always-on container (`minReplicas` in
 `main.bicep`; 0 is almost free, but the first submission after a quiet period waits ~1 minute).
 
-## Working with Claude Code on this project
-
-Claude's memory of earlier sessions lives on each laptop separately. The shared history is in
-the repo: `docs/PROGRESS.md`. `CLAUDE.md` tells Claude to read it at the start and update it at
-the end of each session, so the two laptops stay in sync through git.
-
-```bash
-cd RedCrossCompVis
-git pull
-claude                           # opens a session; CLAUDE.md is loaded automatically
-```
-
-Good first message: *"Read docs/PROGRESS.md and tell me where we are."*
-When you stop: *"Let's wrap up"*: Claude then adds a log entry, commits and pushes.
-Always `git pull` before starting and make sure the last session pushed before switching laptops.
-
 ## Useful commands
 
 The pipelines (`python -m damage_classifier.pipeline ...`, run with `.venv/bin/python`):
