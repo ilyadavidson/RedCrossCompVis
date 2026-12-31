@@ -30,10 +30,10 @@ Full proposal: `docs/proposal.pdf`.
 ## Open items (update as they change)
 
 - [ ] Madagascar data: owner confirmed it is coming (2026-12-24)
-- [ ] Azure: subscription "510 - Response Readiness", resource group `kobo-vision` (we are Owner
-  of the group only). **Blocked:** a subscription admin must register `Microsoft.App`. Then
-  `deploy/azure.sh setup`, point a Kobo
-  REST Service at the printed webhook URL, test with a submission
+- [x] Azure deployed (2026-12-31) in resource group `kobo-vision`. Webhook URL:
+  `https://damage-classifier.blackwater-c4e1f60b.westeurope.azurecontainerapps.io/webhook/kobo`
+- [ ] Point the Kobo test project's REST Service at that URL (header `X-API-Key`) and test with a
+  submission
 - [ ] Kobo service account with edit rights: confirmed, to receive; then put its token in `.env`
   and run `deploy/azure.sh update`
 - [ ] Large image models (SigLIP 2-large etc.): need more disk locally, or run on Azure
@@ -117,3 +117,11 @@ Full proposal: `docs/proposal.pdf`.
   the service account token; it writes dummy results into the first test submission).
 - Verified: 30 tests pass; evaluate gives the same scores (mean AUC 0.81); learn keeps the
   current model (no new reviews); Kobo check passes.
+
+### 2026-12-31: deployed to Azure
+
+- The 510 admin registered `Microsoft.App`; `deploy/azure.sh setup` ran without errors (image build
+  ~4 min in the cloud).
+- Checked: `/health` answers, the webhook refuses a call without the key (401), SigLIP 2 loads at
+  startup, nightly job scheduled at 01:00 UTC.
+- Not yet tested end to end with a real Kobo submission.
