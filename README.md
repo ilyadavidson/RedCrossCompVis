@@ -66,6 +66,8 @@ az login                         # pick the Red Cross subscription: az account s
 deploy/azure.sh setup            # first time (~20 min); prints the webhook URL for Kobo
 deploy/azure.sh update           # after a code change (commit first: the image tag is the commit)
 deploy/azure.sh upload           # copy models/ and the training labels/embeddings again
+deploy/azure.sh stop             # switch the API off when not in use (saves ~45 euro/month)
+deploy/azure.sh start            # switch it on again
 ```
 
 What runs there:

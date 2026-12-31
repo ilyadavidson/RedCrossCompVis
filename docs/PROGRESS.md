@@ -32,6 +32,7 @@ Full proposal: `docs/proposal.pdf`.
 - [ ] Madagascar data: owner confirmed it is coming (2026-12-24)
 - [x] Azure deployed (2026-12-31) in resource group `kobo-vision`. Webhook URL:
   `https://damage-classifier.blackwater-c4e1f60b.westeurope.azurecontainerapps.io/webhook/kobo`
+  **Switched off** (2026-12-31) while waiting for the data: `deploy/azure.sh start` to resume.
 - [ ] Point the Kobo test project's REST Service at that URL (header `X-API-Key`) and test with a
   submission
 - [ ] Kobo service account with edit rights: confirmed, to receive; then put its token in `.env`
@@ -125,3 +126,6 @@ Full proposal: `docs/proposal.pdf`.
 - Checked: `/health` answers, the webhook refuses a call without the key (401), SigLIP 2 loads at
   startup, nightly job scheduled at 01:00 UTC.
 - Not yet tested end to end with a real Kobo submission.
+- Switched the API off (`deploy/azure.sh stop`) while waiting for the Madagascar data; added
+  `stop`/`start` to the script. Still running: registry (~5 euro/month), file share, and the
+  nightly job (a few minutes a day, but with no new reviews it saves nothing).

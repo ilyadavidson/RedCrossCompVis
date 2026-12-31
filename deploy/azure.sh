@@ -4,6 +4,8 @@
 #   deploy/azure.sh setup     first time: everything, including uploading models and data
 #   deploy/azure.sh update    after a code change: build a new image and roll it out
 #   deploy/azure.sh upload    copy models/ and the training data to Azure again
+#   deploy/azure.sh stop      switch the API off (no containers, almost no cost)
+#   deploy/azure.sh start     switch it on again
 #
 # Needs: the Azure CLI, logged in (az login), and a filled-in .env (KOBO_TOKEN, KOBO_ASSET_UID,
 # WEBHOOK_API_KEY). The image is built in the cloud, so Docker is not needed on this laptop.
@@ -77,6 +79,18 @@ upload_models_and_data() {
     --destination "$share/data/$DATASET/embeddings" --source "data/$DATASET/embeddings" --output none
 }
 
+# The running version of the API. Deactivating it stops all containers; the setup stays.
+latest_revision() {
+  az containerapp show --resource-group "$RESOURCE_GROUP" --name damage-classifier \
+    --query properties.latestRevisionName --output tsv
+}
+
+set_revision() {
+  local action="$1"  # activate or deactivate
+  az containerapp revision "$action" --resource-group "$RESOURCE_GROUP" \
+    --name damage-classifier --revision "$(latest_revision)" --output none
+}
+
 
 case "${1:-}" in
   setup)
@@ -94,8 +108,15 @@ case "${1:-}" in
   upload)
     upload_models_and_data
     ;;
+  stop)
+    set_revision deactivate
+    ;;
+  start)
+    set_revision activate
+    echo "Webhook URL for Kobo's REST Service: $(output webhookUrl)"
+    ;;
   *)
-    sed -n '2,10p' "$0"
+    sed -n '2,12p' "$0"
     exit 1
     ;;
 esac
